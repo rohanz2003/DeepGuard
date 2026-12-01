@@ -63,6 +63,12 @@ export default function WorkspaceLayout({ user, onSignOut, readOnly = false }) {
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("deepguard-theme", theme); }, [theme]);
   useEffect(() => { localStorage.setItem("deepguard-sidebar", collapsed ? "collapsed" : "expanded"); }, [collapsed]);
   useEffect(() => { if (!readOnly) localStorage.setItem("deepguard-preferred-tab", location.pathname === "/history" ? "history" : "overview"); }, [location.pathname, readOnly]);
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [mobileOpen]);
   useEffect(() => { setSelectedId(null); }, [location.pathname, readOnly, user?.id]);
   useEffect(() => () => {
     const previewUrl = currentPreviewRef.current?.url;
@@ -172,12 +178,12 @@ export default function WorkspaceLayout({ user, onSignOut, readOnly = false }) {
 
   return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "mobile-nav-open" : ""}`}>
     <aside className="sidebar">
-      <div className="sidebar-top"><NavLink to={readOnly ? "/preview" : "/"} className="brand" onClick={() => setMobileOpen(false)}><span className="brand-mark"><Icon name="shield" size={20} /></span><span className="brand-name">Deep<span>Guard</span></span></NavLink><button className="icon-button collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}><Icon name="menu" size={19} /></button></div>
+      <div className="sidebar-top"><NavLink to={readOnly ? "/preview" : "/"} className="brand" onClick={() => setMobileOpen(false)}><span className="brand-mark"><Icon name="shield" size={20} /></span><span className="brand-name">Deep<span>Guard</span></span></NavLink><button className="icon-button collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}><Icon name="menu" size={19} /></button><button className="icon-button mobile-sidebar-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><Icon name="close" size={19} /></button></div>
       <div className="workspace-chip"><span className="workspace-avatar">{displayUser.email[0].toUpperCase()}</span><span><strong>{readOnly ? "Read-only preview" : "Personal workspace"}</strong><small>{readOnly ? "No account connected" : displayUser.email}</small></span></div>
       <nav className="main-nav" aria-label="Main navigation"><p className="nav-label">Workspace</p>{navItems.map((item) => <NavLink key={item.to} to={readOnly ? `/preview${item.to === "/" ? "" : item.to}` : item.to} end={item.to === "/"} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`} onClick={() => setMobileOpen(false)}><Icon name={item.icon} size={18} /><span>{item.label}</span>{item.planned && <span className="planned-dot" title="Unavailable capability">Unavailable</span>}</NavLink>)}</nav>
        <div className="sidebar-bottom"><NavLink to={readOnly ? "/preview/settings" : "/settings"} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`} onClick={() => setMobileOpen(false)}><Icon name="settings" size={18} /><span>Settings</span></NavLink><div className="privacy-note"><Icon name="lock" size={16} /><span><strong>Privacy mode</strong><small>Playback retention is opt-in</small></span></div>{readOnly ? <button className="nav-item sign-out" onClick={() => navigate("/login")}><Icon name="logout" size={18} /><span>Sign in</span></button> : <button className="nav-item sign-out" onClick={onSignOut}><Icon name="logout" size={18} /><span>Sign out</span></button>}</div>
     </aside>
-    {mobileOpen && <button className="mobile-overlay" onClick={() => setMobileOpen(false)} aria-label="Close navigation" />}
+    {mobileOpen && <button type="button" className="mobile-overlay" onClick={() => setMobileOpen(false)} aria-label="Dismiss navigation backdrop" />}
     <main className="main-content">
       <header className="topbar"><button className="mobile-menu icon-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Icon name="menu" size={20} /></button><div className="breadcrumbs"><span>{readOnly ? "Preview" : "Workspace"}</span><b>/</b><strong>{pageTitle}</strong></div><div className="top-actions"><button className="theme-toggle icon-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}><Icon name={theme === "light" ? "moon" : "sun"} size={18} /></button><div className="top-user"><span>{displayUser.email[0].toUpperCase()}</span><strong>{readOnly ? "Preview" : displayUser.email.split("@")[0]}</strong></div></div></header>
       {readOnly && <div className="global-notice preview-notice"><Icon name="info" size={16} /><span>Read-only Preview workspace — no account data, private API requests, or actions are enabled.</span><button onClick={() => navigate("/login")} className="link-button">Sign in</button></div>}
