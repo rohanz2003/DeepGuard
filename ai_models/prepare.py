@@ -122,6 +122,26 @@ def decode_pcm(source: Path, executable: str, timeout: float) -> bytes:
             check=True,
             timeout=timeout,
         )
+    except subprocess.CalledProcessError:
+        recovery_command = list(command)
+        recovery_command.remove("-xerror")
+        recovery_command[recovery_command.index("-err_detect") + 1] = "ignore_err"
+        try:
+            result = subprocess.run(
+                recovery_command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                shell=False,
+                check=True,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise DecodeError("decode_timeout") from exc
+        except subprocess.CalledProcessError as exc:
+            raise DecodeError("decode_failed") from exc
+        except OSError as exc:
+            raise DecodeError("decoder_unavailable") from exc
     except subprocess.TimeoutExpired as exc:
         raise DecodeError("decode_timeout") from exc
     except subprocess.CalledProcessError as exc:

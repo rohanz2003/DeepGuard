@@ -272,16 +272,36 @@ def decode_mp3_to_wav(
         "pipe:1",
     ]
     process_runner = runner or subprocess.run
+
+    def run_decoder(arguments):
+        try:
+            return process_runner(
+                arguments,
+                input=bytes(payload),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                shell=False,
+                check=True,
+                timeout=_MP3_DECODE_TIMEOUT_SECONDS,
+            )
+        except subprocess.CalledProcessError:
+            # Some otherwise playable recordings contain damaged frames. Retry
+            # once in recovery mode; PCM size and duration are still validated.
+            recovery_command = list(arguments)
+            recovery_command.remove("-xerror")
+            recovery_command[recovery_command.index("-err_detect") + 1] = "ignore_err"
+            return process_runner(
+                recovery_command,
+                input=bytes(payload),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                shell=False,
+                check=True,
+                timeout=_MP3_DECODE_TIMEOUT_SECONDS,
+            )
+
     try:
-        result = process_runner(
-            command,
-            input=bytes(payload),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            shell=False,
-            check=True,
-            timeout=_MP3_DECODE_TIMEOUT_SECONDS,
-        )
+        result = run_decoder(command)
     except subprocess.TimeoutExpired as exc:
         raise AudioValidationError("The MP3 file could not be decoded safely.") from exc
     except (subprocess.CalledProcessError, OSError, ValueError) as exc:

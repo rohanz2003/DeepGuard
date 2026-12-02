@@ -206,6 +206,7 @@ class ScanJobManager:
             "score_type": result.get("score_type") or "uncalibrated_synthetic_audio_score",
             "audio_quality": result.get("audio_quality") or {},
             "segment_scores": result.get("segment_scores") or [],
+            "feature_evidence": result.get("feature_evidence") or [],
             "inference_ms": result.get("inference_ms"),
             "model_version": result.get("model_version") or "not-configured",
             "explanation": result.get("explanation")

@@ -35,6 +35,7 @@ _PUBLIC_SCAN_FIELDS = (
     "score_type",
     "audio_quality",
     "segment_scores",
+    "feature_evidence",
     "inference_ms",
     "scam_status",
     "scam_score",
@@ -326,6 +327,7 @@ def _public_scan(scan: dict) -> dict:
     public.setdefault("score_type", "uncalibrated_synthetic_audio_score")
     public.setdefault("audio_quality", {})
     public.setdefault("segment_scores", [])
+    public.setdefault("feature_evidence", [])
     public.setdefault("inference_ms", None)
     public.setdefault("transcript_language", "auto")
     public.setdefault("transcript_source", "manual")
@@ -360,6 +362,18 @@ def _public_scan(scan: dict) -> dict:
             if key in segment
         })
     public["segment_scores"] = safe_segments[:24]
+    public["feature_evidence"] = [
+        {
+            "feature": item["feature"],
+            "weight": item["weight"],
+            "direction": item["direction"],
+        }
+        for item in public.get("feature_evidence", [])
+        if isinstance(item, dict)
+        and isinstance(item.get("feature"), str)
+        and isinstance(item.get("weight"), (int, float))
+        and item.get("direction") in {"synthetic", "bonafide"}
+    ][:12]
     defaults = unavailable_scam_result()
     public["scam_status"] = public.get("scam_status") or defaults["scam_status"]
     public["scam_score"] = public.get("scam_score")
@@ -383,6 +397,7 @@ def _pending_inference() -> dict:
         "score_type": "uncalibrated_synthetic_audio_score",
         "audio_quality": {},
         "segment_scores": [],
+        "feature_evidence": [],
         "inference_ms": None,
         "model_version": current_app.config.get("MODEL_VERSION", "not-configured"),
         "explanation": (

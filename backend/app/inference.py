@@ -229,6 +229,7 @@ def unavailable_result(version: str = "not-configured") -> dict[str, Any]:
         "score_type": "uncalibrated_synthetic_audio_score",
         "audio_quality": {},
         "segment_scores": [],
+        "feature_evidence": [],
         "model_version": version,
         "explanation": (
             "Upload validated successfully, but no valid inference model is available. "
@@ -462,8 +463,15 @@ class ModelInferenceService:
             if isinstance(policy_threshold, (int, float)):
                 status = _risk_status(calibrated, float(policy_threshold))
         transcript = self._transcribe(metadata)
+        feature_evidence = []
+        try:
+            from ai_models.explainability import baseline_feature_evidence
+            if getattr(artifact, "feature_contract", {}).get("version", "").startswith("log-spectrum-"):
+                feature_evidence = baseline_feature_evidence(self.loader.model)
+        except Exception:
+            feature_evidence = []
         explanation = (
-            "Research baseline only: this uncalibrated synthetic-audio score is not the probability "
+            "Research model only: this uncalibrated synthetic-audio score is not the probability "
             "that a caller is fraudulent and is not proof that a voice is fake. "
             f"The raw synthetic-audio score was {score:.3f}; the configured threshold was "
             f"{self.threshold:.3f}."
@@ -483,6 +491,7 @@ class ModelInferenceService:
             "model_version": artifact.model_version,
             "audio_quality": quality,
             "segment_scores": segment_scores,
+            "feature_evidence": feature_evidence,
             "inference_ms": round((time.perf_counter() - started) * 1000.0, 3),
             "explanation": explanation,
             **(transcript or unavailable_scam_result()),

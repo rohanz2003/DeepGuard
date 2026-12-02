@@ -26,6 +26,12 @@ def create_app(test_config=None):
     app.config.from_mapping(Config.from_env())
     if test_config:
         app.config.update(test_config)
+    if app.config.get("TESTING") and "RATE_LIMIT_BACKEND" not in (test_config or {}):
+        app.config["RATE_LIMIT_BACKEND"] = "local"
+        app.config["RATE_LIMIT_BACKEND_FALLBACK"] = False
+    if app.config.get("TESTING") and "QUEUE_BACKEND" not in (test_config or {}):
+        app.config["QUEUE_BACKEND"] = "local"
+        app.config["QUEUE_BACKEND_FALLBACK"] = False
     Config.validate(app.config)
     configure_logging()
     if app.config.get("QUEUE_BACKEND_FALLBACK"):

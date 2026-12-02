@@ -51,6 +51,35 @@ Existing model/report files require explicit `--overwrite`. Prefer new artifact
 names for a new experiment. Train and held-out data must each contain both labels
 and at least two independent groups per class must be available before splitting.
 
+## Train the optional CNN-GRU model
+
+The local CNN-GRU uses PyTorch only; torchaudio and external datasets are not
+required. Install the AI requirements in the project virtual environment, then
+train on the prepared local WAVs:
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install -r ai_models\requirements.txt
+backend\.venv\Scripts\python.exe -m ai_models.deep_train --dataset dataset\prepared --output ai_models\artifacts\cnn-gru-local.json --epochs 8 --batch-size 8 --device cpu
+```
+
+Training uses one reproducible random five-second crop per clip per epoch.
+Evaluation scores non-overlapping five-second windows and averages them per
+recording, with at most 24 windows per recording. The command writes a JSON
+artifact, a `.pt` state-dict checkpoint, and a measured held-out evaluation
+report. Existing output files are not overwritten unless `--overwrite` is
+explicitly supplied. The original logistic-regression baseline is not replaced.
+
+To select the CNN-GRU for the local API, point the private `backend\.env` setting
+at the new metadata file and restart the backend:
+
+```dotenv
+MODEL_ARTIFACT_PATH=../ai_models/artifacts/cnn-gru-local.json
+```
+
+The API continues to label results research-only. The filename-based split is
+heuristic and does not prove speaker- or generator-disjoint performance; the
+local holdout is not external validation or evidence of scam detection.
+
 `--group-by filename` uses original manifest names for inferred speaker IDs,
 clip/sentence/line/prompt IDs, and copy variants. These are grouping hints only;
 filenames and text are **not model features**. Default `--group-by content` only

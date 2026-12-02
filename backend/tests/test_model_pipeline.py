@@ -1,6 +1,8 @@
 """Exercise a real JSON runtime through Flask using synthetic, temporary audio."""
 
 import io
+import hashlib
+import json
 import math
 import struct
 import sys
@@ -20,6 +22,7 @@ if str(ROOT) not in sys.path:
 
 from ai_models.model import save_model
 from ai_models.train import train_dataset
+from app.inference import JsonModelArtifactLoader, ModelInferenceService
 
 
 def tone(frequency):
@@ -36,6 +39,55 @@ def tone(frequency):
 
 
 class ModelPipelineTests(unittest.TestCase):
+    def test_cnn_gru_artifact_loads_and_scores_audio_through_runtime(self):
+        try:
+            import torch
+        except (ImportError, OSError) as exc:
+            self.skipTest(f"PyTorch runtime is unavailable: {exc}")
+
+        from ai_models.deep_model import CnnGruDeepfakeModel
+
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "cnn-gru.json"
+            weights = artifact.with_suffix(".pt")
+            model = CnnGruDeepfakeModel(mel_bins=16, cnn_channels=8, gru_hidden=8)
+            torch.save({"state_dict": model.state_dict()}, weights)
+            metadata = {
+                "schema": "deepguard-model",
+                "version": 1,
+                "artifact_type": "deepguard-cnn-gru",
+                "model_version": "test-cnn-gru",
+                "feature_contract": {
+                    "version": 1,
+                    "name": "log-mel-cnn-gru-v1",
+                    "feature_count": 16,
+                },
+                "runtime": {
+                    "model_module": "ai_models.deep_model",
+                    "preprocess_module": "ai_models.deep_model",
+                    "model_factory": "load_model",
+                    "predictor": "predict",
+                },
+                "architecture": {
+                    "mel_bins": 16,
+                    "cnn_channels": 8,
+                    "gru_hidden": 8,
+                },
+                "weights_sha256": hashlib.sha256(weights.read_bytes()).hexdigest(),
+            }
+            artifact.write_text(json.dumps(metadata), encoding="utf-8")
+            loader = JsonModelArtifactLoader(str(artifact))
+            self.assertTrue(loader.load())
+            self.assertTrue(loader.ready)
+            service = ModelInferenceService(
+                {"MODEL_THRESHOLD": 0.5, "AUDIO_QUALITY_ENABLED": False},
+                loader=loader,
+            )
+            result = service.analyze(type("Metadata", (), {"audio_bytes": tone(240)})())
+            self.assertEqual(result["status"], "completed")
+            self.assertEqual(result["model_version"], "test-cnn-gru")
+            self.assertTrue(0.0 <= result["confidence"] <= 1.0)
+
     def test_trained_json_runtime_upload_read_back_and_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

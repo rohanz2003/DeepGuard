@@ -86,6 +86,9 @@ export function normalizeScan(scan = {}) {
     segment_scores: Array.isArray(source.segment_scores)
       ? source.segment_scores.filter((segment) => segment && typeof segment === "object")
       : [],
+    feature_evidence: Array.isArray(source.feature_evidence)
+      ? source.feature_evidence.filter((item) => item && typeof item === "object")
+      : [],
     scam_status: source.scam_status || "unavailable",
     scam_score: source.scam_score ?? null,
     scam_categories: Array.isArray(source.scam_categories)

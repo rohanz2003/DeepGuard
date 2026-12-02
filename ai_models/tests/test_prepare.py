@@ -322,6 +322,35 @@ class PreparationTests(unittest.TestCase):
 
 
 class DecoderTests(unittest.TestCase):
+    def test_decode_retries_corrupt_frames_without_relaxing_output_limits(self) -> None:
+        pcm = b"\x01\x00" * 16_000
+        completed = subprocess.CompletedProcess([], 0, stdout=pcm)
+        with mock.patch.object(
+            prepare.subprocess,
+            "run",
+            side_effect=[
+                subprocess.CalledProcessError(1, ["ffmpeg"]),
+                completed,
+            ],
+        ) as run:
+            self.assertEqual(
+                prepare.decode_pcm(Path("recoverable.mp3"), "ffmpeg", 2.5),
+                pcm,
+            )
+
+        strict_command = run.call_args_list[0].args[0]
+        recovery_command = run.call_args_list[1].args[0]
+        self.assertIn("-xerror", strict_command)
+        self.assertNotIn("-xerror", recovery_command)
+        self.assertEqual(
+            recovery_command[recovery_command.index("-err_detect") + 1],
+            "ignore_err",
+        )
+        self.assertEqual(
+            recovery_command[recovery_command.index("-fs") + 1],
+            str(prepare.MAX_DECODED_BYTES),
+        )
+
     def test_command_is_local_bounded_explicit_and_uses_timeout_without_shell(self) -> None:
         source = Path(tempfile.gettempdir()) / "audio with spaces 银行 ;.mp3"
         pcm = b"\x01\x00" * 16_000

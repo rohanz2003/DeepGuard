@@ -166,6 +166,38 @@ class Mp3UploadTests(unittest.TestCase):
 
 
 class Mp3DecoderBoundaryTests(unittest.TestCase):
+    def test_strict_decode_failure_retries_once_with_bounded_frame_recovery(self):
+        pcm = b"\x00\x00" * 16_000
+        completed = subprocess.CompletedProcess(["ffmpeg"], 0, stdout=pcm)
+        calls = []
+
+        def runner(command, **kwargs):
+            calls.append((command, kwargs))
+            if len(calls) == 1:
+                raise subprocess.CalledProcessError(1, command)
+            return completed
+
+        with patch("app.validation.resolve_ffmpeg", return_value="ffmpeg"):
+            wav_bytes = decode_mp3_to_wav(
+                b"recoverable MP3 bytes",
+                300,
+                runner=runner,
+            )
+
+        self.assertTrue(wav_bytes.startswith(b"RIFF"))
+        self.assertEqual(len(calls), 2)
+        strict_command, strict_options = calls[0]
+        recovery_command, recovery_options = calls[1]
+        self.assertIn("-xerror", strict_command)
+        self.assertNotIn("-xerror", recovery_command)
+        self.assertEqual(
+            recovery_command[recovery_command.index("-err_detect") + 1],
+            "ignore_err",
+        )
+        self.assertEqual(strict_options["timeout"], recovery_options["timeout"])
+        self.assertEqual(strict_options["shell"], False)
+        self.assertEqual(recovery_options["shell"], False)
+
     def test_decoder_boundary_produces_strict_target_wav(self):
         pcm = b"\x00\x00" * 16_000
         completed = subprocess.CompletedProcess(["ffmpeg"], 0, stdout=pcm)

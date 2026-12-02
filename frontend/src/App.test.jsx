@@ -27,7 +27,7 @@ describe("frontend safety paths", () => {
     const authenticate = vi.fn().mockResolvedValue({});
     render(<MemoryRouter><AuthPage authenticate={authenticate} /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "person@example.com" } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "strong-password" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "strong-password" } });
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
     await waitFor(() => expect(authenticate).toHaveBeenCalledWith("login", "person@example.com", "strong-password"));
     fireEvent.click(screen.getByRole("button", { name: /create an account/i }));

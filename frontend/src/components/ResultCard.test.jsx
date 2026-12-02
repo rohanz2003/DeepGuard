@@ -158,6 +158,65 @@ describe("async scan result lifecycle", () => {
     expect(screen.getByText("58% calibrated review score · not fraud probability")).toBeInTheDocument();
     expect(screen.getByText("clipping detected")).toBeInTheDocument();
     expect(screen.getByText("0s–5s")).toBeInTheDocument();
+    expect(screen.getByText("Uncertain — review recommended")).toBeInTheDocument();
+  });
+
+  it("does not show baseline feature weights in scan results", () => {
+    render(<ResultCard
+      initialScan={{
+        ...baseScan,
+        status: "completed",
+        deepfake_status: "review",
+        synthetic_audio_score: 0.61,
+        feature_evidence: [{
+          feature: "log_spectrum_band_01",
+          direction: "bonafide",
+          weight: -1.4895,
+        }],
+      }}
+      onClose={vi.fn()}
+      onDelete={vi.fn()}
+    />);
+
+    expect(screen.queryByText("Top model feature weights")).not.toBeInTheDocument();
+    expect(screen.queryByText(/causal SHAP\/LIME explanations/)).not.toBeInTheDocument();
+    expect(screen.queryByText("log_spectrum_band_01")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["high", 0.84, "Likely fake voice"],
+    ["low", 0.22, "Likely real voice"],
+  ])("shows a cautious %s voice classification", (deepfakeStatus, score, label) => {
+    render(<ResultCard
+      initialScan={{
+        ...baseScan,
+        status: "completed",
+        deepfake_status: deepfakeStatus,
+        synthetic_audio_score: score,
+      }}
+      onClose={vi.fn()}
+      onDelete={vi.fn()}
+    />);
+
+    expect(screen.getByLabelText(`Model result: ${label}`)).toBeInTheDocument();
+    expect(screen.getByText(/not proof that a voice is real or fake/i)).toBeInTheDocument();
+  });
+
+  it.each(["inconclusive", "unavailable"])("does not claim real or fake for %s results", (deepfakeStatus) => {
+    render(<ResultCard
+      initialScan={{
+        ...baseScan,
+        status: "completed",
+        deepfake_status: deepfakeStatus,
+        synthetic_audio_score: null,
+        confidence: null,
+      }}
+      onClose={vi.fn()}
+      onDelete={vi.fn()}
+    />);
+
+    expect(screen.queryByText("Likely fake voice")).not.toBeInTheDocument();
+    expect(screen.queryByText("Likely real voice")).not.toBeInTheDocument();
   });
 
   it("loads retained audio through the authenticated apiService endpoint", async () => {
